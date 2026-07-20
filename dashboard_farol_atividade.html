@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Farol - Gestão de Atividades</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    :root{
+      --bg:#eef2f7;
+      --panel:#ffffff;
+      --text:#172033;
+      --muted:#6b7280;
+      --blue:#0f4c81;
+      --blue2:#1266ad;
+      --green:#20a35b;
+      --orange:#f59f00;
+      --red:#df3f3f;
+      --purple:#7c3aed;
+      --teal:#0ea5a8;
+      --border:#e5e7eb;
+      --shadow:0 12px 34px rgba(15,76,129,.12);
+      --radius:18px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Arial,sans-serif}
+    body{background:linear-gradient(135deg,#eef4fb 0%,#f7fafc 45%,#edf2f7 100%);color:var(--text);min-height:100vh}
+    .app{display:grid;grid-template-columns:300px 1fr;min-height:100vh}
+    .sidebar{background:#0b2742;color:white;padding:24px 20px;position:sticky;top:0;height:100vh;overflow:auto;box-shadow:10px 0 30px rgba(15,76,129,.12)}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+    .brand-icon{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#22c1c3,#1266ad);display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 12px 25px rgba(34,193,195,.25)}
+    .brand h1{font-size:20px;line-height:1.1}.brand span{font-size:12px;color:#bbd3e8}
+    .upload-box{background:rgba(255,255,255,.08);border:1px dashed rgba(255,255,255,.32);border-radius:16px;padding:14px;margin-bottom:18px}
+    .upload-box label{font-size:12px;color:#d9edf9;display:block;margin-bottom:8px}.upload-box input{width:100%;font-size:12px;color:#d9edf9}
+    .demo-msg{font-size:12px;color:#c9dff2;line-height:1.35;margin-top:10px}
+    .filter-title{font-size:15px;font-weight:700;margin:20px 0 14px;display:flex;align-items:center;gap:8px}
+    .filter-group{margin-bottom:14px}.filter-group label{display:block;font-size:12px;color:#bad3e9;margin-bottom:6px;font-weight:600}
+    select,input[type="text"],input[type="date"]{width:100%;border:none;outline:none;border-radius:12px;padding:11px 12px;background:#123959;color:white;border:1px solid rgba(255,255,255,.12)}
+    select option{color:#172033;background:white}.date-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .btn{width:100%;border:none;border-radius:14px;padding:12px 14px;font-weight:700;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;gap:8px}
+    .btn-primary{background:linear-gradient(135deg,#22c1c3,#1266ad);color:white;margin-top:8px}.btn-primary:hover{filter:brightness(1.06);transform:translateY(-1px)}
+    .btn-secondary{background:rgba(255,255,255,.11);color:#dceeff;margin-top:10px;border:1px solid rgba(255,255,255,.12)}
+    .content{padding:22px 26px 34px;overflow:hidden}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:16px}
+    .title h2{font-size:27px;color:#0b2742}.title p{color:var(--muted);font-size:13px;margin-top:4px}
+    .actions{display:flex;gap:10px;align-items:center}.small-btn{border:none;border-radius:12px;padding:10px 14px;background:white;color:#0f4c81;font-weight:700;box-shadow:var(--shadow);cursor:pointer}
+    .chips{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0 18px}.chip{border:none;border-radius:999px;background:white;color:#0f4c81;padding:9px 14px;font-weight:700;box-shadow:0 8px 18px rgba(15,76,129,.08);cursor:pointer;border:1px solid #e6edf5}.chip.active{background:#0f4c81;color:white}
+    .kpis{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:14px;margin-bottom:18px}
+    .kpi-card{background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-radius:var(--radius);padding:17px;box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.6);position:relative;overflow:hidden;min-height:126px}
+    .kpi-card::after{content:"";position:absolute;right:-28px;top:-28px;width:92px;height:92px;border-radius:50%;background:rgba(15,76,129,.06)}
+    .kpi-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.kpi-icon{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:24px;color:white;box-shadow:0 10px 22px rgba(0,0,0,.12)}
+    .ic-blue{background:linear-gradient(135deg,#0f4c81,#1785d8)}.ic-green{background:linear-gradient(135deg,#168449,#27c46c)}.ic-orange{background:linear-gradient(135deg,#e08400,#f7b733)}.ic-red{background:linear-gradient(135deg,#c62828,#ff5252)}.ic-purple{background:linear-gradient(135deg,#6d28d9,#a855f7)}.ic-teal{background:linear-gradient(135deg,#078a8d,#22c1c3)}
+    .kpi-label{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-top:14px}.kpi-value{font-size:29px;font-weight:800;margin-top:4px;color:#14213d}.kpi-sub{font-size:12px;color:#6b7280;margin-top:4px}.trend-up{color:#16a34a;font-weight:800}.trend-warn{color:#e28500;font-weight:800}.trend-bad{color:#dc2626;font-weight:800}
+    .grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-bottom:16px}.grid-3{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+    .panel{background:white;border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.6);padding:18px;min-height:330px}.panel h3{font-size:16px;color:#0b2742;margin-bottom:14px;display:flex;align-items:center;gap:8px}.chart-wrap{position:relative;height:260px}.chart-wrap.tall{height:320px}
+    .status-line{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.legend-pill{padding:7px 10px;border-radius:999px;background:#f3f6f9;color:#4b5563;font-size:12px;font-weight:700}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.green{background:var(--green)}.orange{background:var(--orange)}.red{background:var(--red)}.blue{background:var(--blue)}.purple{background:var(--purple)}.teal{background:var(--teal)}
+    .table-panel{background:white;border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.6);padding:18px}.table-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}.table-head h3{font-size:16px;color:#0b2742}.table-wrap{max-height:420px;overflow:auto;border-radius:14px;border:1px solid var(--border)}
+    table{width:100%;border-collapse:collapse;font-size:13px}th{position:sticky;top:0;background:#0f4c81;color:white;text-align:left;padding:12px;white-space:nowrap}td{padding:11px 12px;border-bottom:1px solid #edf0f4;color:#374151;vertical-align:top}tr:hover td{background:#f7fbff}.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;font-weight:800;padding:6px 10px;font-size:12px;white-space:nowrap}.badge-ok{background:#e9f8ef;color:#168449}.badge-and{background:#fff5df;color:#b26a00}.badge-can{background:#ffecec;color:#c62828}.badge-neutral{background:#eef2f7;color:#475569}
+    .empty{padding:24px;text-align:center;color:#6b7280}.footer-note{font-size:11px;color:#6b7280;margin-top:10px;line-height:1.35}
+    @media(max-width:1300px){.kpis{grid-template-columns:repeat(3,1fr)}.grid-3,.grid{grid-template-columns:1fr}.app{grid-template-columns:270px 1fr}}
+    @media(max-width:900px){.app{grid-template-columns:1fr}.sidebar{position:relative;height:auto}.kpis{grid-template-columns:1fr 1fr}.topbar{flex-direction:column;align-items:flex-start}}
+    @media(max-width:620px){.kpis{grid-template-columns:1fr}.content{padding:16px}.actions{width:100%;flex-wrap:wrap}.small-btn{flex:1}.date-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">📊</div>
+        <div><h1>Dashboard Farol</h1><span>Gestão de Atividades</span></div>
+      </div>
+      <div class="upload-box">
+        <label>Carregar Excel da tabela ATIVIDADE.xlsx</label>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+        <div class="demo-msg" id="dataMode">Visualização inicial com dados de exemplo. Ao carregar o Excel, os KPIs e filtros serão recalculados automaticamente.</div>
+      </div>
+      <div class="filter-title">🔎 Filtros dinâmicos</div>
+      <div class="filter-group"><label>Status</label><select id="fStatus"><option value="">Todos</option></select></div>
+      <div class="filter-group"><label>Tipo de atividade</label><select id="fTipo"><option value="">Todos</option></select></div>
+      <div class="filter-group"><label>UF</label><select id="fUF"><option value="">Todas</option></select></div>
+      <div class="filter-group"><label>Cidade</label><select id="fCidade"><option value="">Todas</option></select></div>
+      <div class="filter-group"><label>Responsável</label><input id="fNome" type="text" placeholder="Pesquisar nome..." /></div>
+      <div class="filter-group"><label>Data de cadastro</label><div class="date-grid"><input id="fIni" type="date" /><input id="fFim" type="date" /></div></div>
+      <button class="btn btn-primary" onclick="applyFilters()">Aplicar filtros</button>
+      <button class="btn btn-secondary" onclick="resetFilters()">Limpar filtros</button>
+    </aside>
+
+    <main class="content">
+      <div class="topbar">
+        <div class="title">
+          <h2>Gestão Executiva de Atividades</h2>
+          <p>Cards, gráficos e tabela interativa com filtros por status, tipo, UF, cidade, responsável e período.</p>
+        </div>
+        <div class="actions">
+          <button class="small-btn" onclick="exportCSV()">⬇ Exportar CSV</button>
+          <button class="small-btn" onclick="resetFilters()">↻ Atualizar</button>
+        </div>
+      </div>
+
+      <div class="chips" id="chips">
+        <button class="chip active" data-status="">Todos</button>
+        <button class="chip" data-status="Concluído">Concluído</button>
+        <button class="chip" data-status="Em Andamento">Em Andamento</button>
+        <button class="chip" data-status="Cancelado">Cancelado</button>
+        <button class="chip" data-tipo="CRIAR PLANOS TÁTICOS">Planos Táticos</button>
+        <button class="chip" data-tipo="CRM CHAVE">CRM Chave</button>
+      </div>
+
+      <section class="kpis">
+        <div class="kpi-card"><div class="kpi-head"><div class="kpi-icon ic-blue">📋</div></div><div class="kpi-label">Total de Atividades</div><div class="kpi-value" id="kTotal">0</div><div class="kpi-sub">Registros filtrados</div></div>
+        <div class="kpi-card"><div class="kpi-head"><div class="kpi-icon ic-green">✅</div></div><div class="kpi-label">Concluídas</div><div class="kpi-value" id="kConcluidas">0</div><div class="kpi-sub"><span class="trend-up" id="kConclPct">0%</span> do total</div></div>
+        <div class="kpi-card"><div class="kpi-head"><div class="kpi-icon ic-orange">⏳</div></div><div class="kpi-label">Em Andamento</div><div class="kpi-value" id="kAndamento">0</div><div class="kpi-sub">Acompanhar execução</div></div>
+        <div class="kpi-card"><div class="kpi-head"><div class="kpi-icon ic-red">⚠️</div></div><div class="kpi-label">Vencidas</div><div class="kpi-value" id="kVencidas">0</div><div class="kpi-sub"><span class="trend-bad">Requer atenção</span></div></div>
+        <div class="kpi-card"><div class="kpi-head"><div class="kpi-icon ic-purple">🎯</div></div><div class="kpi-label">% Conclusão</div><div class="kpi-value" id="kPerformance">0%</div><div class="kpi-sub">Base no status</div></div>
+        <div class="kpi-card"><div class="kpi-head"><div class="kpi-icon ic-teal">💰</div></div><div class="kpi-label">Retorno Projetado</div><div class="kpi-value" id="kRetorno">R$ 0</div><div class="kpi-sub">Soma do campo RETORNO</div></div>
+      </section>
+
+      <section class="grid">
+        <div class="panel"><h3>🟢 Distribuição por Status</h3><div class="chart-wrap"><canvas id="statusChart"></canvas></div><div class="status-line" id="statusLegend"></div></div>
+        <div class="panel"><h3>📌 Atividades por Tipo</h3><div class="chart-wrap"><canvas id="tipoChart"></canvas></div></div>
+      </section>
+
+      <section class="grid-3">
+        <div class="panel"><h3>📅 Evolução por Data de Cadastro</h3><div class="chart-wrap tall"><canvas id="evolucaoChart"></canvas></div></div>
+        <div class="panel"><h3>🌎 Atividades por UF</h3><div class="chart-wrap tall"><canvas id="ufChart"></canvas></div></div>
+        <div class="panel"><h3>👥 Distribuição por Responsável</h3><div class="chart-wrap tall"><canvas id="respChart"></canvas></div></div>
+      </section>
+
+      <section class="table-panel">
+        <div class="table-head"><h3>📄 Detalhamento das Atividades</h3><span class="footer-note" id="rowCount">0 registros</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Responsável</th><th>Tipo</th><th>Status</th><th>Prazo</th><th>UF</th><th>Cidade</th><th>Descrição</th><th>Retorno</th></tr></thead><tbody id="tbody"></tbody></table></div>
+        <div class="footer-note">Observação: a visualização inicial usa uma amostra para demonstrar o layout. Para ver os números reais, carregue o arquivo Excel no seletor à esquerda.</div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const sampleData = [
+      {CODIGO_PLANO:'8192',DATA_CADASTRO:'2026-07-20',TIPO_ATIVIDADE:'AÇÕES DE RELACIONAMENTO',STATUS_ATIVIDADE:'Concluído',PRAZO:'2026-07-17',NOME:'Andre Vinicius Ciffro Geirinhas',UF:'PR',CIDADE:'Londrina',RETORNO:20,DESCRICAO:'Almoço de relacionamento com médico chave'},
+      {CODIGO_PLANO:'8191',DATA_CADASTRO:'2026-07-20',TIPO_ATIVIDADE:'CRIAR PLANOS TÁTICOS',STATUS_ATIVIDADE:'Em Andamento',PRAZO:'2026-08-31',NOME:'Eduardo Farina de Almeida',UF:'SP',CIDADE:'Campinas',RETORNO:0,DESCRICAO:'Alocação de valores em planos táticos'},
+      {CODIGO_PLANO:'8190',DATA_CADASTRO:'2026-07-20',TIPO_ATIVIDADE:'ATA DE REUNIÃO',STATUS_ATIVIDADE:'Concluído',PRAZO:'2026-07-17',NOME:'Vanessa Araujo Ferreira Lima',UF:'SP',CIDADE:'São Paulo',RETORNO:0,DESCRICAO:'Cobertura de resultados e produtividade'},
+      {CODIGO_PLANO:'8185',DATA_CADASTRO:'2026-07-20',TIPO_ATIVIDADE:'AÇÕES DE RELACIONAMENTO',STATUS_ATIVIDADE:'Em Andamento',PRAZO:'2026-08-31',NOME:'Aline da Silva Montel',UF:'RJ',CIDADE:'Rio de Janeiro',RETORNO:100,DESCRICAO:'Almoço médicos chave'},
+      {CODIGO_PLANO:'8171',DATA_CADASTRO:'2026-07-17',TIPO_ATIVIDADE:'VERBA TÁTICA CAMPO',STATUS_ATIVIDADE:'Em Andamento',PRAZO:'2026-08-31',NOME:'Gabriela Lima dos Santos',UF:'MS',CIDADE:'Campo Grande',RETORNO:20,DESCRICAO:'Verba tática livre para ações de campo'},
+      {CODIGO_PLANO:'8169',DATA_CADASTRO:'2026-07-17',TIPO_ATIVIDADE:'DIA DE PRODUTO',STATUS_ATIVIDADE:'Em Andamento',PRAZO:'2026-08-31',NOME:'Gabriela Lima dos Santos',UF:'MS',CIDADE:'Campo Grande',RETORNO:10,DESCRICAO:'Dia da Saúde da Mulher'},
+      {CODIGO_PLANO:'8166',DATA_CADASTRO:'2026-07-17',TIPO_ATIVIDADE:'CRM CHAVE',STATUS_ATIVIDADE:'Cancelado',PRAZO:'2026-08-31',NOME:'Gabriela Lima dos Santos',UF:'MS',CIDADE:'Campo Grande',RETORNO:10,DESCRICAO:'Duplicidade'},
+      {CODIGO_PLANO:'8144',DATA_CADASTRO:'2026-07-17',TIPO_ATIVIDADE:'CRIAR PLANOS TÁTICOS',STATUS_ATIVIDADE:'Em Andamento',PRAZO:'2026-07-31',NOME:'Alexandre de Albuquerque Morais',UF:'RJ',CIDADE:'Niterói',RETORNO:0,DESCRICAO:'Verba para impressão'},
+      {CODIGO_PLANO:'8131',DATA_CADASTRO:'2026-07-17',TIPO_ATIVIDADE:'VERBA TÁTICA CAMPO',STATUS_ATIVIDADE:'Em Andamento',PRAZO:'2026-09-30',NOME:'Amanda Cristina Carvalho Nogueira',UF:'SP',CIDADE:'Campinas',RETORNO:1500,DESCRICAO:'Ação data comemorativa com retorno estimado'},
+      {CODIGO_PLANO:'8121',DATA_CADASTRO:'2026-07-17',TIPO_ATIVIDADE:'AÇÕES DE RELACIONAMENTO',STATUS_ATIVIDADE:'Concluído',PRAZO:'2026-07-14',NOME:'Alexandre Jose da Silva',UF:'RJ',CIDADE:'Rio de Janeiro',RETORNO:1600,DESCRICAO:'Almoço relacionamento'},
+      {CODIGO_PLANO:'8112',DATA_CADASTRO:'2026-07-17',TIPO_ATIVIDADE:'AÇÕES DE RELACIONAMENTO',STATUS_ATIVIDADE:'Em Andamento',PRAZO:'2026-09-30',NOME:'Larine de Oliveira Dias',UF:'SP',CIDADE:'Campinas',RETORNO:3,DESCRICAO:'Régua relacional com médicos potenciais'},
+      {CODIGO_PLANO:'8069',DATA_CADASTRO:'2026-07-17',TIPO_ATIVIDADE:'VERBA TÁTICA CAMPO',STATUS_ATIVIDADE:'Em Andamento',PRAZO:'2026-07-31',NOME:'Miriam Regina Pinheiro da Silva',UF:'SP',CIDADE:'Osasco',RETORNO:2490,DESCRICAO:'Cesta café da manhã com retorno estimado'}
+    ];
+
+    let allData = sampleData.map(normalizeRow);
+    let filtered = [...allData];
+    let charts = {};
+    const today = new Date('2026-07-20T00:00:00');
+
+    function normalizeKey(k){return String(k||'').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'_');}
+    function normalizeRow(row){
+      const out = {};
+      Object.keys(row||{}).forEach(k => out[normalizeKey(k)] = row[k]);
+      return {
+        CODIGO_PLANO: out.CODIGO_PLANO || '',
+        DATA_CADASTRO: parseDate(out.DATA_CADASTRO),
+        TIPO_ATIVIDADE: clean(out.TIPO_ATIVIDADE),
+        STATUS_ATIVIDADE: clean(out.STATUS_ATIVIDADE),
+        DATA_FINALIZADO: parseDate(out.DATA_FINALIZADO),
+        DESCRICAO: clean(out.DESCRICAO),
+        RETORNO: toNumber(out.RETORNO),
+        PRAZO: parseDate(out.PRAZO || out.PRAZO2),
+        OBSERVACAO: clean(out.OBSERVACAO),
+        LINHA: clean(out.LINHA),
+        UF: clean(out.UF),
+        CIDADE: clean(out.CIDADE),
+        SETOR: clean(out.SETOR),
+        NOME: clean(out.NOME)
+      };
+    }
+    function clean(v){return v===undefined||v===null ? '' : String(v).trim();}
+    function toNumber(v){
+      if(v===undefined||v===null||v==='') return 0;
+      if(typeof v==='number') return isFinite(v)?v:0;
+      let s=String(v).replace(/R\$|\s/g,'').replace(/\./g,'').replace(',', '.');
+      let n=parseFloat(s); return isFinite(n)?n:0;
+    }
+    function parseDate(v){
+      if(!v) return null;
+      if(v instanceof Date && !isNaN(v)) return v;
+      if(typeof v === 'number'){
+        const d = XLSX && XLSX.SSF ? XLSX.SSF.parse_date_code(v) : null;
+        if(d) return new Date(d.y, d.m-1, d.d);
+      }
+      const s = String(v).trim();
+      if(/^\d{4}-\d{2}-\d{2}/.test(s)) return new Date(s.substring(0,10)+'T00:00:00');
+      const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if(m) return new Date(+m[3], +m[1]-1, +m[2]);
+      const dt = new Date(s);
+      return isNaN(dt) ? null : dt;
+    }
+    function fmtDate(d){return d ? d.toLocaleDateString('pt-BR') : '-';}
+    function isoDate(d){return d ? d.toISOString().slice(0,10) : '';}
+    function fmtNum(n){return Number(n||0).toLocaleString('pt-BR');}
+    function fmtPct(n){return (Number(n||0)*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';}
+    function fmtMoney(n){return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});}
+
+    function init(){
+      populateFilters();
+      bindEvents();
+      applyFilters();
+    }
+    function bindEvents(){
+      ['fStatus','fTipo','fUF','fCidade','fNome','fIni','fFim'].forEach(id=>document.getElementById(id).addEventListener('input', applyFilters));
+      document.getElementById('fileInput').addEventListener('change', handleFile);
+      document.querySelectorAll('.chip').forEach(chip=>{
+        chip.addEventListener('click',()=>{
+          document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+          chip.classList.add('active');
+          if(chip.dataset.status !== undefined) document.getElementById('fStatus').value = chip.dataset.status;
+          if(chip.dataset.tipo !== undefined) document.getElementById('fTipo').value = chip.dataset.tipo;
+          applyFilters();
+        });
+      });
+    }
+    function populateFilters(){
+      setSelect('fStatus', unique(allData.map(x=>x.STATUS_ATIVIDADE)));
+      setSelect('fTipo', unique(allData.map(x=>x.TIPO_ATIVIDADE)));
+      setSelect('fUF', unique(allData.map(x=>x.UF)));
+      setSelect('fCidade', unique(allData.map(x=>x.CIDADE)));
+    }
+    function unique(arr){return [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));}
+    function setSelect(id, values){
+      const el=document.getElementById(id); const current=el.value;
+      const first=id==='fUF'||id==='fCidade'?'Todas':'Todos';
+      el.innerHTML=`<option value="">${first}</option>` + values.map(v=>`<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+      if(values.includes(current)) el.value=current;
+    }
+    function applyFilters(){
+      const fs=document.getElementById('fStatus').value, ft=document.getElementById('fTipo').value, fu=document.getElementById('fUF').value, fc=document.getElementById('fCidade').value;
+      const nome=document.getElementById('fNome').value.toLowerCase().trim();
+      const ini=document.getElementById('fIni').value ? new Date(document.getElementById('fIni').value+'T00:00:00') : null;
+      const fim=document.getElementById('fFim').value ? new Date(document.getElementById('fFim').value+'T23:59:59') : null;
+      filtered = allData.filter(r=>{
+        const okS=!fs || r.STATUS_ATIVIDADE===fs;
+        const okT=!ft || r.TIPO_ATIVIDADE===ft;
+        const okU=!fu || r.UF===fu;
+        const okC=!fc || r.CIDADE===fc;
+        const okN=!nome || (r.NOME||'').toLowerCase().includes(nome);
+        const okIni=!ini || (r.DATA_CADASTRO && r.DATA_CADASTRO>=ini);
+        const okFim=!fim || (r.DATA_CADASTRO && r.DATA_CADASTRO<=fim);
+        return okS&&okT&&okU&&okC&&okN&&okIni&&okFim;
+      });
+      updateKPIs();updateCharts();updateTable();
+    }
+    function resetFilters(){
+      ['fStatus','fTipo','fUF','fCidade','fNome','fIni','fFim'].forEach(id=>document.getElementById(id).value='');
+      document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      document.querySelector('.chip[data-status=""]').classList.add('active');
+      applyFilters();
+    }
+    function updateKPIs(){
+      const total=filtered.length;
+      const concl=filtered.filter(r=>r.STATUS_ATIVIDADE.toLowerCase()==='concluído' || r.STATUS_ATIVIDADE.toLowerCase()==='concluido').length;
+      const andamento=filtered.filter(r=>r.STATUS_ATIVIDADE.toLowerCase()==='em andamento').length;
+      const vencidas=filtered.filter(r=>r.PRAZO && r.PRAZO<today && !/^conclu/i.test(r.STATUS_ATIVIDADE)).length;
+      const retorno=filtered.reduce((s,r)=>s+(r.RETORNO||0),0);
+      document.getElementById('kTotal').textContent=fmtNum(total);
+      document.getElementById('kConcluidas').textContent=fmtNum(concl);
+      document.getElementById('kAndamento').textContent=fmtNum(andamento);
+      document.getElementById('kVencidas').textContent=fmtNum(vencidas);
+      document.getElementById('kPerformance').textContent=total?fmtPct(concl/total):'0%';
+      document.getElementById('kConclPct').textContent=total?fmtPct(concl/total):'0%';
+      document.getElementById('kRetorno').textContent=fmtMoney(retorno);
+      document.getElementById('rowCount').textContent=`${fmtNum(total)} registros filtrados`;
+    }
+    function groupCount(arr, keyFn){const m={}; arr.forEach(x=>{const k=keyFn(x)||'Não informado'; m[k]=(m[k]||0)+1}); return Object.entries(m).sort((a,b)=>b[1]-a[1]);}
+    function groupSumByDate(arr){const m={}; arr.forEach(x=>{const k=isoDate(x.DATA_CADASTRO)||'Sem data'; m[k]=(m[k]||0)+1}); return Object.entries(m).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));}
+    function chart(id, type, labels, data, colors, opts={}){
+      if(charts[id]) charts[id].destroy();
+      charts[id]=new Chart(document.getElementById(id),{type,data:{labels,datasets:[{label:opts.label||'Qtd',data,backgroundColor:colors,borderColor:opts.borderColor||colors,borderWidth:opts.borderWidth||1,tension:.35,fill:opts.fill||false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:opts.legend??false}},indexAxis:opts.indexAxis||'x',scales: opts.scales===false ? undefined : {x:{grid:{display:false},ticks:{color:'#6b7280'}},y:{grid:{color:'#edf0f4'},ticks:{color:'#6b7280'},beginAtZero:true}}}});
+    }
+    function updateCharts(){
+      const status=groupCount(filtered,r=>r.STATUS_ATIVIDADE);
+      chart('statusChart','doughnut',status.map(x=>x[0]),status.map(x=>x[1]),['#20a35b','#f59f00','#df3f3f','#0f4c81','#7c3aed'],{legend:true,scales:false});
+      document.getElementById('statusLegend').innerHTML=status.map((x,i)=>`<span class="legend-pill"><span class="dot" style="background:${['#20a35b','#f59f00','#df3f3f','#0f4c81','#7c3aed'][i%5]}"></span>${escapeHtml(x[0])}: ${fmtNum(x[1])}</span>`).join('');
+      const tipo=groupCount(filtered,r=>r.TIPO_ATIVIDADE).slice(0,10);
+      chart('tipoChart','bar',tipo.map(x=>shortLabel(x[0],20)),tipo.map(x=>x[1]),'#0f4c81',{indexAxis:'y'});
+      const evo=groupSumByDate(filtered);
+      chart('evolucaoChart','line',evo.map(x=>x[0]==='Sem data'?x[0]:new Date(x[0]+'T00:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})),evo.map(x=>x[1]),'rgba(15,76,129,.18)',{borderColor:'#0f4c81',borderWidth:3,fill:true});
+      const uf=groupCount(filtered,r=>r.UF).slice(0,8); chart('ufChart','bar',uf.map(x=>x[0]),uf.map(x=>x[1]),'#0ea5a8',{indexAxis:'y'});
+      const resp=groupCount(filtered,r=>r.NOME).slice(0,8); chart('respChart','bar',resp.map(x=>shortLabel(x[0],18)),resp.map(x=>x[1]),'#7c3aed',{indexAxis:'y'});
+    }
+    function updateTable(){
+      const rows=filtered.slice(0,200).map(r=>`<tr><td>${escapeHtml(r.NOME||'-')}</td><td>${escapeHtml(r.TIPO_ATIVIDADE||'-')}</td><td>${statusBadge(r.STATUS_ATIVIDADE)}</td><td>${fmtDate(r.PRAZO)}</td><td>${escapeHtml(r.UF||'-')}</td><td>${escapeHtml(r.CIDADE||'-')}</td><td>${escapeHtml(shortLabel(r.DESCRICAO||'',120))}</td><td>${fmtMoney(r.RETORNO||0)}</td></tr>`).join('');
+      document.getElementById('tbody').innerHTML=rows || `<tr><td colspan="8" class="empty">Nenhum registro encontrado para os filtros selecionados.</td></tr>`;
+    }
+    function statusBadge(s){const low=(s||'').toLowerCase(); let cls='badge-neutral'; if(low.includes('conclu'))cls='badge-ok'; else if(low.includes('andamento'))cls='badge-and'; else if(low.includes('cancel'))cls='badge-can'; return `<span class="badge ${cls}">${escapeHtml(s||'Não informado')}</span>`;}
+    function shortLabel(s,n){s=String(s||''); return s.length>n?s.slice(0,n-1)+'…':s;}
+    function escapeHtml(str){return String(str||'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
+    function handleFile(e){
+      const file=e.target.files[0]; if(!file) return;
+      const reader=new FileReader();
+      reader.onload=function(evt){
+        const data=new Uint8Array(evt.target.result);
+        const wb=XLSX.read(data,{type:'array',cellDates:true});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const json=XLSX.utils.sheet_to_json(ws,{defval:''});
+        allData=json.map(normalizeRow).filter(r=>Object.values(r).some(v=>v!==''&&v!==0&&v!==null));
+        document.getElementById('dataMode').textContent=`Arquivo carregado: ${file.name}. Registros encontrados: ${allData.length.toLocaleString('pt-BR')}.`;
+        populateFilters(); resetFilters();
+      };
+      reader.readAsArrayBuffer(file);
+    }
+    function exportCSV(){
+      const cols=['NOME','TIPO_ATIVIDADE','STATUS_ATIVIDADE','PRAZO','UF','CIDADE','DESCRICAO','RETORNO'];
+      const lines=[cols.join(';')].concat(filtered.map(r=>cols.map(c=>`"${String(c==='PRAZO'?fmtDate(r[c]):r[c]??'').replace(/"/g,'""')}"`).join(';')));
+      const blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='atividades_filtradas.csv'; a.click(); URL.revokeObjectURL(a.href);
+    }
+    init();
+  </script>
+</body>
+</html>
